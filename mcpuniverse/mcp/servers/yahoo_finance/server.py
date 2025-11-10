@@ -8,6 +8,8 @@ from enum import Enum
 
 import click
 import pandas as pd
+import os
+os.environ["YFINANCE_USE_REQUESTS"] = "1"
 import yfinance as yf
 from mcp.server.fastmcp import FastMCP
 from mcpuniverse.common.logger import get_logger
