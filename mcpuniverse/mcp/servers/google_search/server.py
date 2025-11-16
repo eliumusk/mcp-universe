@@ -4,7 +4,6 @@ An MCP server for Google search
 # pylint: disable=broad-exception-caught
 import os
 import json
-import math
 from typing import List, Dict, Any
 
 import httpx
@@ -12,50 +11,62 @@ import click
 from mcp.server.fastmcp import FastMCP
 from mcpuniverse.common.logger import get_logger
 
-SERP_API_BASE = "https://serpapi.com/search.json"
-API_KEY = os.environ.get("SERP_API_KEY", "")
+SERPER_API_BASE = "https://google.serper.dev/search"
+API_KEY = os.environ.get("SERPER_API_KEY", os.environ.get("SERP_API_KEY", ""))
 
 
 async def _search(
         query: str,
         location: str = "",
-        engine: str = "google",
+        _engine: str = "google",
         num_items: int = 20,
         timeout: float = 30
 ) -> List[Dict[str, Any]]:
     """
-    Make a request to the Serp API.
+    Make a request to the Serper API (https://serper.dev).
 
     :param query: The search query string.
-    :param location: The location for the search query.
-    :param engine: The search engine to use (default is "google").
+    :param location: The location bias for the search (optional; forwarded if provided).
+    :param engine: Unused (kept for backward compatibility).
     :param num_items: The maximum number of results to return.
-    :param timeout: The timeout.
+    :param timeout: The request timeout in seconds.
     """
     all_items = []
-    num_pages = int(math.ceil(num_items / 10))
-    num_items_per_page = 10
+    if _engine is not None:
+        pass
 
-    for page in range(num_pages):
-        offset = page * num_items_per_page
-        params = {
-            "api_key": API_KEY,
-            "q": query,
-            "location": location,
-            "engine": engine,
-            "num": num_items_per_page,
-            "start": offset
-        }
-        async with httpx.AsyncClient() as client:
-            response = await client.get(SERP_API_BASE, params=params, timeout=timeout)
-            response.raise_for_status()
-            results = response.json()
-            all_items.extend([{
-                "position": result.get("position") + offset,
+    # Serper supports returning multiple results in one call.
+    num_to_request = min(max(int(num_items), 1), 100)
+    payload = {
+        "q": query,
+        "num": num_to_request,
+    }
+    if location:
+        payload["location"] = location
+
+    headers = {
+        "X-API-KEY": API_KEY,
+        "Content-Type": "application/json",
+    }
+
+    async with httpx.AsyncClient() as client:
+        response = await client.post(
+            SERPER_API_BASE,
+            json=payload,
+            headers=headers,
+            timeout=timeout,
+        )
+        response.raise_for_status()
+        results = response.json()
+        organic = results.get("organic", []) or results.get("organic_results", [])
+        for idx, result in enumerate(organic, start=1):
+            all_items.append({
+                "position": result.get("position", idx),
                 "title": result.get("title"),
                 "snippet": result.get("snippet"),
                 "link": result.get("link"),
-            } for result in results.get("organic_results", [])])
+            })
+
     return all_items[:num_items]
 
 
