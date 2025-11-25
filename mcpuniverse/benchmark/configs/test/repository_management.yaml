@@ -1,11 +1,11 @@
 kind: llm
 spec:
   name: llm-1
-  type: glm46-local
+  type: gptoss-local
   config:
-    model_name: glm-4.6
-    base_url: http://127.0.0.1:8889/v1
-    # reasoning: high
+    model_name: gpt-oss-120b
+    base_url: http://127.0.0.1:8890/v1
+    reasoning: high
 
 ---
 kind: agent
@@ -18,7 +18,10 @@ spec:
     max_iterations: 50
     summarize_tool_response: false
     servers:
-      - name: github
+      # 使用 HTTP transport 连接到统一 API 服务
+      # 所有工具都通过 http://localhost:50009 提供
+      - name: unified-api
+        transport: http
 
 ---
 kind: benchmark

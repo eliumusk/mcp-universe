@@ -20,6 +20,7 @@ from mcpuniverse.common.logger import get_logger
 from mcpuniverse.common.context import Context
 from .config import ServerConfig
 from .client import MCPClient
+from .http_client import HTTPMCPClient
 
 load_dotenv()
 
@@ -183,25 +184,41 @@ class MCPManager(metaclass=AutodocABCMeta):
             transport: str = "stdio",
             timeout: int = 30,
             mcp_gateway_address: str = "",
+            api_base_url: str = "",
             permissions: Optional[List[Dict[str, str]]] = None
-    ) -> MCPClient:
+    ) -> Union[MCPClient, HTTPMCPClient]:
         """
         Builds and returns an MCP client for a specified server.
 
         Args:
             server_name (str): The name of the MCP server to connect to.
-            transport (str, optional): The transport type, either "stdio" or "sse". Defaults to "stdio".
+            transport (str, optional): The transport type, either "stdio", "sse", or "http". Defaults to "stdio".
             timeout (int, optional): Connection timeout in seconds. Defaults to 30.
             mcp_gateway_address (str, optional): A specified MCP gateway server address.
+            api_base_url (str, optional): Base URL for HTTP transport. Defaults to http://localhost:50009.
             permissions (List[dict], optional): A list of tool permissions.
 
         Returns:
-            MCPClient: An MCP client connected to the specified server.
+            Union[MCPClient, HTTPMCPClient]: An MCP client connected to the specified server.
 
         Note:
             For SSE transport, the MCP_GATEWAY_ADDRESS environment variable must be set.
+            For HTTP transport, the api_base_url parameter or MCP_API_BASE_URL environment variable must be set.
         """
-        assert transport in ["stdio", "sse"], "Transport type should be `stdio` or `sse`"
+        assert transport in ["stdio", "sse", "http"], "Transport type should be `stdio`, `sse`, or `http`"
+
+        # HTTP transport doesn't need server configs
+        if transport == "http":
+            if not api_base_url:
+                api_base_url = os.environ.get("MCP_API_BASE_URL", "http://localhost:50009")
+            client = HTTPMCPClient(
+                name=f"{server_name}_client",
+                api_base_url=api_base_url,
+                permissions=permissions
+            )
+            return client
+
+        # For stdio and sse, we need server configs
         assert server_name in self._server_configs, f"Unknown server: {server_name}"
         server_config = self._server_configs[server_name]
         if transport == "stdio":

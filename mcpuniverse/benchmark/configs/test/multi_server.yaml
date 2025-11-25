@@ -15,6 +15,11 @@ spec:
     instruction: You are an agent for multi-server tasks.
     max_iterations: 15
     summarize_tool_response: true
+    servers:
+      # 使用 HTTP transport 连接到统一 API 服务
+      # 所有工具都通过 http://localhost:50009 提供
+      - name: unified-api
+        transport: http
 
 ---
 kind: benchmark

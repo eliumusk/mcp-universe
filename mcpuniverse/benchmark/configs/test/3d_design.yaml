@@ -16,7 +16,10 @@ spec:
     max_iterations: 20
     summarize_tool_response: false
     servers:
-      - name: blender
+      # 使用 HTTP transport 连接到统一 API 服务
+      # 所有工具都通过 http://localhost:50009 提供
+      - name: unified-api
+        transport: http
 
 ---
 kind: benchmark
